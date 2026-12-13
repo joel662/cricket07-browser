@@ -136,6 +136,10 @@ function hookInput(M, net) {
     const u = HID[code];
     if (u === undefined) return false;
     M._input_key_hid(u, down ? 1 : 0);
+    const bit = NET_KEYS[code];
+    if (bit !== undefined && bit < 20) {
+      if (down) { netKeyBits |= 1 << bit; netKeyPressed |= 1 << bit; } else netKeyBits &= ~(1 << bit);
+    }
     return true;
   };
   const key = (down) => (e) => {
@@ -146,6 +150,7 @@ function hookInput(M, net) {
   if (TOUCH) setupTouch(press);
   window.addEventListener('keydown', key(true));
   window.addEventListener('keyup', key(false));
+  window.addEventListener('blur', () => { netKeyBits = 0; });
   // The game draws its own cursor and reads relative motion. Lock the pointer when the browser allows
   // it (then the system cursor can't leave the game); without a lock, motion over the canvas still works.
   // Touch on the game's screen: a tap clicks where the finger is and a drag drags the cursor (host/input.c:
@@ -387,14 +392,17 @@ function pollGamepads(M) {
     padSlotIndex[s] = g.index;
     console.log(`gamepad ${g.index} -> pad ${s}: ${g.id} (${g.mapping || 'non-standard'} mapping, ${g.buttons.length} buttons, ${g.axes.length} axes)`);
   }
+  const kb = netKeyBits | netKeyPressed;
+  netKeyPressed = 0;
   for (let slot = 0; slot < PAD_SLOTS; slot++) {
     const g = pads.find((p) => p.index === padSlotIndex[slot]);
     const { buttons, ax } = g ? readPad(g) : { buttons: 0, ax: [0, 0, 0, 0] };
-    const connected = g ? 1 : 0;
-    const key = `${connected}:${buttons}:${ax.join(',')}`;
+    const b = slot === 0 ? buttons | kb : buttons;
+    const connected = (g || (slot === 0 && kb)) ? 1 : 0;
+    const key = `${connected}:${b}:${ax.join(',')}`;
     if (key === padLast[slot]) continue;
     padLast[slot] = key;
-    M._input_gamepad(slot, connected, buttons, ax[0], ax[1], ax[2], ax[3]);
+    M._input_gamepad(slot, connected, b, ax[0], ax[1], ax[2], ax[3]);
   }
 }
 
