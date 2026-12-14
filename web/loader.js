@@ -443,6 +443,7 @@ function showNetStatus(M, session) {
   const el = $('netstatus');
   el.classList.remove('hidden');
   let lastFrame = 0, lastT = performance.now();
+  let stuckSince = 0;
   setInterval(() => {
     const frame = M._netplay_status(0), desync = M._netplay_status(2), stalls = M._netplay_status(3);
     const now = performance.now();
@@ -450,6 +451,18 @@ function showNetStatus(M, session) {
     // holds the game below full speed
     const fps = ((frame - lastFrame) * 1000) / Math.max(1, now - lastT);
     lastFrame = frame; lastT = now;
+    // watchdog: if the game hasn't advanced for 30 s, the other player's connection likely died without
+    // the room noticing — mark every remote slot as gone so the C wait loop unblocks
+    if (frame > 0 && fps < 1) {
+      if (!stuckSince) stuckSince = now;
+      else if (now - stuckSince > 30000) {
+        for (let s = 0; s < session.players; s++) if (s !== session.you && !session.left?.has(s)) {
+          console.log(`[netplay] player ${s + 1} timed out (no progress for 30 s)`);
+          M._netplay_player_left(s);
+        }
+        stuckSince = 0;
+      }
+    } else stuckSince = 0;
     el.classList.toggle('bad', !!desync);
     // the round trip the inputs ride on, and how many frames the delay failed to cover (a stall is a
     // frame that waited over 10 ms for the others' inputs: the game froze that long)

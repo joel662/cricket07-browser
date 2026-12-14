@@ -1,4 +1,6 @@
 {
+  "buildCommand": "mkdir -p site/build && cp web/index.html web/loader.js web/netplay.js web/audio-worklet.js web/inter-latin.woff2 web/inter-latin-ext.woff2 web/inter-LICENSE.txt site/ && cp build_web/www/recomp.js build_web/www/recomp.wasm site/build/",
+  "outputDirectory": "site",
   "headers": [
     {
       "source": "/(.*)",

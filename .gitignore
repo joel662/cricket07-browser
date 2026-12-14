@@ -31,3 +31,5 @@ wrangler.jsonc
 !.dev.vars.example
 .env*
 !.env.example
+
+.vercel
